@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TugasKu — Kelola Tugasmu</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0f14;
+      --surface: #161920;
+      --surface2: #1e2230;
+      --border: #2a2f42;
+      --accent: #f5c842;
+      --accent2: #ff6b4a;
+      --text: #eef0f8;
+      --muted: #7a8099;
+      --done: #3ecf8e;
+      --radius: 14px;
+    }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Background noise texture */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .glow-blob {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: 0.12;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .glow-blob.one { width: 600px; height: 600px; background: var(--accent); top: -200px; right: -100px; }
+    .glow-blob.two { width: 400px; height: 400px; background: var(--accent2); bottom: -100px; left: -100px; }
+
+    /* ── HEADER ── */
+    header {
+      position: relative; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 28px 40px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 1.5rem;
+      letter-spacing: -0.5px;
+    }
+    .logo span { color: var(--accent); }
+
+    .stats-bar {
+      display: flex; gap: 24px;
+    }
+    .stat {
+      text-align: center;
+    }
+    .stat-num {
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 1.3rem;
+      line-height: 1;
+    }
+    .stat-label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
+    #stat-total { color: var(--text); }
+    #stat-done  { color: var(--done); }
+    #stat-left  { color: var(--accent2); }
+
+    /* ── MAIN ── */
+    main {
+      position: relative; z-index: 10;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 40px 20px 80px;
+    }
+
+    h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(2rem, 5vw, 3rem);
+      font-weight: 800;
+      line-height: 1.1;
+      margin-bottom: 8px;
+    }
+    h1 em { color: var(--accent); font-style: normal; }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-bottom: 36px;
+    }
+
+    /* ── INPUT CARD ── */
+    .add-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    input[type="text"], select, input[type="date"] {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input[type="text"]:focus, select:focus, input[type="date"]:focus {
+      border-color: var(--accent);
+    }
+    input[type="text"] { flex: 1; }
+    select { min-width: 130px; cursor: pointer; }
+    input[type="date"] { min-width: 150px; }
+
+    select option { background: var(--surface2); }
+
+    .btn-add {
+      background: var(--accent);
+      color: #0d0f14;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 22px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: transform 0.15s, opacity 0.15s;
+      white-space: nowrap;
+    }
+    .btn-add:hover { opacity: 0.88; transform: translateY(-1px); }
+    .btn-add:active { transform: translateY(0); }
+
+    /* ── FILTERS ── */
+    .filters {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .filter-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 99px;
+      padding: 6px 16px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      transition: all 0.2s;
+    }
+    .filter-btn.active {
+      background: var(--accent);
+      color: #0d0f14;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* ── TASK LIST ── */
+    #task-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--muted);
+    }
+    .empty-state .icon { font-size: 3rem; margin-bottom: 12px; }
+    .empty-state p { font-size: 0.9rem; }
+
+    /* ── TASK ITEM ── */
+    .task-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      transition: transform 0.2s, border-color 0.2s, opacity 0.3s;
+      animation: slideIn 0.3s ease;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .task-item:hover { border-color: #3a405a; transform: translateX(3px); }
+    .task-item.done { opacity: 0.55; }
+    .task-item.done .task-name { text-decoration: line-through; color: var(--muted); }
+
+    /* Custom checkbox */
+    .checkbox-wrap {
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .task-check {
+      width: 20px; height: 20px;
+      border-radius: 6px;
+      border: 2px solid var(--border);
+      background: transparent;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 0.2s;
+      color: transparent;
+      font-size: 12px;
+      user-select: none;
+    }
+    .task-check.checked {
+      background: var(--done);
+      border-color: var(--done);
+      color: #fff;
+    }
+
+    .task-body { flex: 1; min-width: 0; }
+    .task-name {
+      font-size: 0.95rem;
+      font-weight: 500;
+      margin-bottom: 6px;
+      word-break: break-word;
+    }
+
+    .task-meta {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .badge {
+      font-size: 0.7rem;
+      padding: 2px 10px;
+      border-radius: 99px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    /* Priority badges */
+    .badge-tinggi  { background: rgba(255,107,74,0.15); color: var(--accent2); }
+    .badge-sedang  { background: rgba(245,200,66,0.15); color: var(--accent); }
+    .badge-rendah  { background: rgba(62,207,142,0.15); color: var(--done); }
+
+    /* Category badges */
+    .badge-mapel   { background: rgba(120,100,255,0.15); color: #a991ff; }
+    .badge-date {
+      font-size: 0.75rem;
+      color: var(--muted);
+      display: flex; align-items: center; gap: 4px;
+    }
+    .badge-date.overdue { color: var(--accent2); }
+
+    .task-actions { display: flex; gap: 8px; flex-shrink: 0; }
+    .btn-icon {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.85rem;
+      transition: all 0.2s;
+    }
+    .btn-icon:hover { border-color: var(--accent2); color: var(--accent2); }
+    .btn-icon.edit:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Progress bar */
+    .progress-wrap {
+      margin-bottom: 24px;
+    }
+    .progress-label {
+      display: flex; justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .progress-bar {
+      height: 4px;
+      background: var(--surface2);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--done), var(--accent));
+      border-radius: 99px;
+      transition: width 0.4s ease;
+    }
+
+    /* ── MODAL ── */
+    .modal-overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.7);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      backdrop-filter: blur(4px);
+    }
+    .modal-overlay.show { display: flex; }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px;
+      width: 100%;
+      max-width: 420px;
+      animation: popIn 0.25s ease;
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+
+    .modal h3 {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.2rem;
+      margin-bottom: 20px;
+    }
+
+    .modal .form-group {
+      margin-bottom: 14px;
+    }
+    .modal label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .modal input[type="text"],
+    .modal select,
+    .modal input[type="date"] {
+      width: 100%;
+    }
+
+    .modal-actions {
+      display: flex; gap: 10px; margin-top: 20px;
+    }
+    .btn-save {
+      flex: 1;
+      background: var(--accent);
+      color: #0d0f14;
+      border: none;
+      border-radius: 10px;
+      padding: 12px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .btn-save:hover { opacity: 0.85; }
+    .btn-cancel {
+      flex: 1;
+      background: var(--surface2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-family: 'DM Sans', sans-serif;
+      cursor: pointer;
+      transition: color 0.2s;
+    }
+    .btn-cancel:hover { color: var(--text); }
+
+    /* Responsive */
+    @media (max-width: 600px) {
+      header { padding: 20px; flex-wrap: wrap; gap: 14px; }
+      .input-row { flex-wrap: wrap; }
+      select, input[type="date"] { min-width: unset; flex: 1; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="glow-blob one"></div>
+<div class="glow-blob two"></div>
+
+<header>
+  <div class="logo">Tugas<span>Ku</span></div>
+  <div class="stats-bar">
+    <div class="stat"><div class="stat-num" id="stat-total">0</div><div class="stat-label">Total</div></div>
+    <div class="stat"><div class="stat-num" id="stat-done">0</div><div class="stat-label">Selesai</div></div>
+    <div class="stat"><div class="stat-num" id="stat-left">0</div><div class="stat-label">Sisa</div></div>
+  </div>
+</header>
+
+<main>
+  <h1>Kelola Tugas<br/><em>Selesaikan Lebih Cepat.</em></h1>
+  <p class="subtitle">Catat semua tugasmu, jangan ada yang terlewat 📚</p>
+
+  <!-- Add Task Card -->
+  <div class="add-card">
+    <div class="input-row">
+      <input type="text" id="new-task" placeholder="Nama tugas / mata pelajaran..."/>
+      <button class="btn-add" onclick="addTask()">+ Tambah</button>
+    </div>
+    <div class="input-row">
+      <select id="new-priority">
+        <option value="tinggi">🔴 Prioritas Tinggi</option>
+        <option value="sedang" selected>🟡 Prioritas Sedang</option>
+        <option value="rendah">🟢 Prioritas Rendah</option>
+      </select>
+      <select id="new-category">
+        <option value="">📁 Kategori</option>
+        <option value="Matematika">Matematika</option>
+        <option value="Bahasa Indonesia">Bhs. Indonesia</option>
+        <option value="Bahasa Inggris">Bhs. Inggris</option>
+        <option value="IPA">IPA</option>
+        <option value="IPS">IPS</option>
+        <option value="Fisika">Fisika</option>
+        <option value="Kimia">Kimia</option>
+        <option value="Biologi">Biologi</option>
+        <option value="Sejarah">Sejarah</option>
+        <option value="Seni">Seni</option>
+        <option value="Lainnya">Lainnya</option>
+      </select>
+      <input type="date" id="new-date"/>
+    </div>
+  </div>
+
+  <!-- Progress Bar -->
+  <div class="progress-wrap">
+    <div class="progress-label">
+      <span>Progress Penyelesaian</span>
+      <span id="progress-pct">0%</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+  </div>
+
+  <!-- Filters -->
+  <div class="filters">
+    <button class="filter-btn active" onclick="setFilter('semua', this)">Semua</button>
+    <button class="filter-btn" onclick="setFilter('belum', this)">Belum Selesai</button>
+    <button class="filter-btn" onclick="setFilter('selesai', this)">✅ Selesai</button>
+    <button class="filter-btn" onclick="setFilter('tinggi', this)">🔴 Tinggi</button>
+    <button class="filter-btn" onclick="setFilter('sedang', this)">🟡 Sedang</button>
+    <button class="filter-btn" onclick="setFilter('rendah', this)">🟢 Rendah</button>
+  </div>
+
+  <!-- Task List -->
+  <div id="task-list"></div>
+</main>
+
+<!-- Edit Modal -->
+<div class="modal-overlay" id="edit-modal">
+  <div class="modal">
+    <h3>✏️ Edit Tugas</h3>
+    <div class="form-group">
+      <label>Nama Tugas</label>
+      <input type="text" id="edit-name" placeholder="Nama tugas..."/>
+    </div>
+    <div class="form-group">
+      <label>Prioritas</label>
+      <select id="edit-priority">
+        <option value="tinggi">🔴 Tinggi</option>
+        <option value="sedang">🟡 Sedang</option>
+        <option value="rendah">🟢 Rendah</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Kategori / Mapel</label>
+      <select id="edit-category">
+        <option value="">Tidak ada</option>
+        <option value="Matematika">Matematika</option>
+        <option value="Bahasa Indonesia">Bhs. Indonesia</option>
+        <option value="Bahasa Inggris">Bhs. Inggris</option>
+        <option value="IPA">IPA</option>
+        <option value="IPS">IPS</option>
+        <option value="Fisika">Fisika</option>
+        <option value="Kimia">Kimia</option>
+        <option value="Biologi">Biologi</option>
+        <option value="Sejarah">Sejarah</option>
+        <option value="Seni">Seni</option>
+        <option value="Lainnya">Lainnya</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Deadline</label>
+      <input type="date" id="edit-date"/>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Batal</button>
+      <button class="btn-save" onclick="saveEdit()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let tasks = JSON.parse(localStorage.getItem('tugasku_tasks') || '[]');
+  let editingId = null;
+  let currentFilter = 'semua';
+
+  function save() {
+    localStorage.setItem('tugasku_tasks', JSON.stringify(tasks));
+  }
+
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2);
+  }
+
+  function addTask() {
+    const name = document.getElementById('new-task').value.trim();
+    if (!name) { document.getElementById('new-task').focus(); return; }
+
+    tasks.unshift({
+      id: uid(),
+      name,
+      priority: document.getElementById('new-priority').value,
+      category: document.getElementById('new-category').value,
+      date: document.getElementById('new-date').value,
+      done: false,
+      createdAt: Date.now()
+    });
+
+    document.getElementById('new-task').value = '';
+    save();
+    render();
+  }
+
+  document.getElementById('new-task').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addTask();
+  });
+
+  function toggleDone(id) {
+    const t = tasks.find(t => t.id === id);
+    if (t) { t.done = !t.done; save(); render(); }
+  }
+
+  function deleteTask(id) {
+    tasks = tasks.filter(t => t.id !== id);
+    save(); render();
+  }
+
+  function openEdit(id) {
+    const t = tasks.find(t => t.id === id);
+    if (!t) return;
+    editingId = id;
+    document.getElementById('edit-name').value = t.name;
+    document.getElementById('edit-priority').value = t.priority;
+    document.getElementById('edit-category').value = t.category || '';
+    document.getElementById('edit-date').value = t.date || '';
+    document.getElementById('edit-modal').classList.add('show');
+  }
+
+  function closeModal() {
+    document.getElementById('edit-modal').classList.remove('show');
+    editingId = null;
+  }
+
+  function saveEdit() {
+    const t = tasks.find(t => t.id === editingId);
+    if (!t) return;
+    t.name = document.getElementById('edit-name').value.trim() || t.name;
+    t.priority = document.getElementById('edit-priority').value;
+    t.category = document.getElementById('edit-category').value;
+    t.date = document.getElementById('edit-date').value;
+    save(); render(); closeModal();
+  }
+
+  document.getElementById('edit-modal').addEventListener('click', e => {
+    if (e.target === e.currentTarget) closeModal();
+  });
+
+  function setFilter(f, btn) {
+    currentFilter = f;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    render();
+  }
+
+  function formatDate(dateStr) {
+    if (!dateStr) return null;
+    const d = new Date(dateStr + 'T00:00:00');
+    const today = new Date(); today.setHours(0,0,0,0);
+    const diff = Math.round((d - today) / 86400000);
+    const label = d.toLocaleDateString('id-ID', { day:'numeric', month:'short' });
+    return { label, overdue: diff < 0, diff };
+  }
+
+  function render() {
+    let filtered = tasks;
+    if (currentFilter === 'belum')  filtered = tasks.filter(t => !t.done);
+    if (currentFilter === 'selesai') filtered = tasks.filter(t => t.done);
+    if (['tinggi','sedang','rendah'].includes(currentFilter))
+      filtered = tasks.filter(t => t.priority === currentFilter);
+
+    const total = tasks.length;
+    const done  = tasks.filter(t => t.done).length;
+    const left  = total - done;
+    const pct   = total ? Math.round(done / total * 100) : 0;
+
+    document.getElementById('stat-total').textContent = total;
+    document.getElementById('stat-done').textContent  = done;
+    document.getElementById('stat-left').textContent  = left;
+    document.getElementById('progress-pct').textContent = pct + '%';
+    document.getElementById('progress-fill').style.width = pct + '%';
+
+    const list = document.getElementById('task-list');
+
+    if (!filtered.length) {
+      list.innerHTML = `
+        <div class="empty-state">
+          <div class="icon">${currentFilter === 'selesai' ? '🎉' : '📋'}</div>
+          <p>${currentFilter === 'selesai' ? 'Belum ada tugas yang selesai.' : 'Belum ada tugas di sini.'}</p>
+        </div>`;
+      return;
+    }
+
+    list.innerHTML = filtered.map(t => {
+      const dateInfo = formatDate(t.date);
+      const dateHTML = dateInfo
+        ? `<span class="badge-date ${dateInfo.overdue && !t.done ? 'overdue' : ''}">
+             📅 ${dateInfo.label}${dateInfo.overdue && !t.done ? ' (telat!)' : dateInfo.diff === 0 ? ' (hari ini)' : ''}
+           </span>`
+        : '';
+      const catHTML = t.category
+        ? `<span class="badge badge-mapel">${t.category}</span>`
+        : '';
+
+      return `
+        <div class="task-item ${t.done ? 'done' : ''}">
+          <div class="checkbox-wrap">
+            <div class="task-check ${t.done ? 'checked' : ''}" onclick="toggleDone('${t.id}')">
+              ${t.done ? '✓' : ''}
+            </div>
+          </div>
+          <div class="task-body">
+            <div class="task-name">${escHtml(t.name)}</div>
+            <div class="task-meta">
+              <span class="badge badge-${t.priority}">${t.priority}</span>
+              ${catHTML}
+              ${dateHTML}
+            </div>
+          </div>
+          <div class="task-actions">
+            <button class="btn-icon edit" onclick="openEdit('${t.id}')" title="Edit">✏️</button>
+            <button class="btn-icon" onclick="deleteTask('${t.id}')" title="Hapus">🗑</button>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  render();
+</script>
+</body>
+</html>
